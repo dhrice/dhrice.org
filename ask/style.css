@@ -6,7 +6,7 @@ body{margin:0;background:#fff;color:var(--ink);font:17px/1.45 Calibri,Carlito,sy
 .student{max-width:620px;margin:auto}.staff{max-width:1180px;margin:auto}
 h1{font-size:28px;line-height:1.15;margin:0}h2{font-size:20px;margin:28px 0 4px}
 p{margin:6px 0}.mut{color:var(--mut)}.small{font-size:15px}
-textarea,input{font:inherit;width:100%;padding:10px 12px;border:1px solid #8b9490;border-radius:6px;background:#fff;color:var(--ink)}
+textarea,input,select{font:inherit;width:100%;padding:10px 12px;border:1px solid #8b9490;border-radius:6px;background:#fff;color:var(--ink)}
 textarea{min-height:92px;resize:vertical;display:block}
 label{display:block;margin:14px 0 6px;font-weight:600}
 button{font:inherit;min-height:44px;padding:8px 14px;border:1px solid #8b9490;border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
@@ -19,10 +19,12 @@ button:disabled{opacity:.5;cursor:default}
 ul{list-style:none;margin:0;padding:0}
 li{border-top:1px solid var(--line);padding:12px 0}
 li p{margin:0 0 8px;overflow-wrap:anywhere}
-.student li{display:flex;gap:12px;align-items:center;justify-content:space-between}.student li p{margin:0}.student li button,.student li span{flex:none}
+.line{display:flex;gap:12px;align-items:center;justify-content:space-between}.student li p{margin:0}.student li button,.student li span{flex:none}
 .top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px}
 @media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
 .votes{font-weight:600}
 summary{cursor:pointer;padding:10px 0;font-weight:600}details{margin-top:16px;border-top:1px solid var(--line)}
 .login{max-width:380px}
+.answer{white-space:pre-line;background:var(--wash);padding:10px 12px;border-radius:6px}.student li .answer{margin-top:10px}
+.pick{max-width:420px}.reply{border:1px solid var(--go);border-radius:8px;padding:2px 16px 14px;margin-top:16px}.about{margin:0 0 8px;overflow-wrap:anywhere}
