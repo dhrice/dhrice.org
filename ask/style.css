@@ -43,3 +43,6 @@ a{color:var(--go)}
 .screen>div{display:flex;flex-direction:column}.screen .tools{order:-1;margin:0 0 16px;border-top:0;border-bottom:1px solid var(--line);padding:0 0 14px}.screen .tools select{flex-basis:100%;max-width:none}.screen .tools .go{flex:1 1 100%}.screen .reply{order:-1;margin:0 0 16px}}
 .words .k2{margin-left:1.2em}.words p .k2{margin-left:0}
 .student .results{margin-top:8px}.student .row{grid-template-columns:minmax(0,1fr);gap:2px;font-size:17px;padding:6px 0}.student .b{height:20px}.student .line2{margin:2px 0}.student .words{font-size:16px}
+/* On a laptop or the projector, the poll gets the full width and big type */
+@media(min-width:1000px){.student{max-width:1180px}.student>form,.student>div{max-width:620px}.student .poll{padding:14px 32px 24px}.student .poll h2{font-size:24px}.student .ask{font-size:36px;line-height:1.2;margin:8px 0 18px}
+.student .opt{font-size:26px;padding:14px 20px}.student .row{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:24px;font-size:28px;padding:10px 0}.student .b{height:36px}.student .words{font-size:24px}.student .results .mut{font-size:20px}}
