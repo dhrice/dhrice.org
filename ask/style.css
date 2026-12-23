@@ -28,3 +28,18 @@ summary{cursor:pointer;padding:10px 0;font-weight:600}details{margin-top:16px;bo
 .login{max-width:380px}
 .answer{white-space:pre-line;background:var(--wash);padding:10px 12px;border-radius:6px}.student li .answer{margin-top:10px}
 .pick{max-width:420px}.reply{border:1px solid var(--go);border-radius:8px;padding:2px 16px 14px;margin-top:16px}.about{margin:0 0 8px;overflow-wrap:anywhere}
+.poll{border:2px solid var(--go);border-radius:8px;padding:4px 16px 12px;margin:14px 0 20px}.poll h2{margin:8px 0 2px}.ask{font-size:19px;margin:4px 0 10px}
+.opt{display:block;width:100%;text-align:left;margin-top:8px;padding:12px 14px}
+a{color:var(--go)}
+.screen{padding:28px max(4vw,16px) 40px}.screen h1{font-size:clamp(28px,3.4vw,52px);max-width:26em}
+.two{display:grid;grid-template-columns:minmax(0,1fr) clamp(150px,24vw,380px);gap:40px;align-items:start}
+.code svg{width:100%;height:auto;display:block}.code p{text-align:center;font-weight:600;font-size:clamp(18px,2vw,30px);margin:4px 0}
+.screen ol{font-size:clamp(22px,2.6vw,40px);margin:24px 0;padding-left:1.6em}.screen ol li{border:0;padding:6px 0}.count{font-size:clamp(18px,1.8vw,28px);color:var(--mut)}
+.results{margin-top:20px}.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:20px;align-items:center;padding:10px 0;font-size:clamp(18px,2.1vw,32px)}.row p{margin:0}
+.line2{display:flex;align-items:center;gap:12px;margin:4px 0}.b{display:block;flex:none;height:clamp(24px,3vw,44px);background:var(--go);min-width:2px}.b2{background:#d98324}
+.words{font-size:clamp(17px,1.7vw,26px)}.k{display:inline-block;width:.9em;height:.9em;margin-right:.4em;vertical-align:-.08em;background:var(--go)}.k2{background:#d98324}
+.tools{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}.tools select{flex:1 1 260px;max-width:460px;width:auto;min-height:44px}
+@media(max-width:640px){.two,.row{grid-template-columns:minmax(0,1fr);gap:8px}.screen .code{display:none}.screen{padding-top:16px}
+.screen>div{display:flex;flex-direction:column}.screen .tools{order:-1;margin:0 0 16px;border-top:0;border-bottom:1px solid var(--line);padding:0 0 14px}.screen .tools select{flex-basis:100%;max-width:none}.screen .tools .go{flex:1 1 100%}.screen .reply{order:-1;margin:0 0 16px}}
+.words .k2{margin-left:1.2em}.words p .k2{margin-left:0}
+.student .results{margin-top:8px}.student .row{grid-template-columns:minmax(0,1fr);gap:2px;font-size:17px;padding:6px 0}.student .b{height:20px}.student .line2{margin:2px 0}.student .words{font-size:16px}

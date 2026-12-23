@@ -37,6 +37,7 @@ function liveApi(cfg) {
   return {
     board: (d, lec) => student("q_board", lec ? { p_device: d, p_lecture: lec } : { p_device: d }),
     ask: (d, body) => student("q_ask", { p_device: d, p_body: body }),
+    pollVote: (d, id, round, choice) => student("q_poll_vote", { p_device: d, p_poll: id, p_round: round, p_choice: choice }),
     vote: (d, id, on) => student("q_vote", { p_device: d, p_question: id, p_on: on }),
     signedIn: () => !!session,
     signIn: async (email, password) => keep(await post("/auth/v1/token?grant_type=password", { email, password })),
@@ -45,7 +46,10 @@ function liveApi(cfg) {
     answer: (id, text, show) => staff("q_staff_answer", { p_question: id, p_answer: text, p_show: show }),
     set: (id, status) => staff("q_staff_set", { p_question: id, p_status: status }),
     open: on => staff("q_staff_open", { p_open: on }),
-    start: title => staff("q_staff_new", { p_title: title })
+    start: title => staff("q_staff_new", { p_title: title }),
+    polls: () => staff("q_staff_polls"),
+    poll: (id, what) => staff("q_staff_poll", { p_poll: id, p_do: what }),
+    addPoll: (question, options) => staff("q_staff_poll_add", { p_question: question, p_options: options })
   };
 }
 
@@ -53,7 +57,7 @@ function liveApi(cfg) {
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) k in n ? (n[k] = v) : n.setAttribute(k, v);
-  n.append(...kids.filter(k => k != null));
+  n.append(...kids.filter(k => k != null && k !== ""));
   return n;
 }
 function deviceId() {
@@ -73,6 +77,26 @@ function fillLectures(menu, list, now, extra) {
   menu.value = now;
 }
 // Calls load() again and again, and stops while the phone is locked or the tab is hidden.
+// Bars for a finished poll. The projector page and the phones both use it.
+function pollResults(p) {
+  const split = !!p.question_b;
+  const key = split ? "version" : "round";
+  const groups = (split ? [1, 2] : p.round === 2 ? [1, 2] : [1]).map(g => {
+    const mine = p.counts.filter(c => c[key] === g && (!split || c.round === p.round));
+    return { g, total: mine.reduce((a, c) => a + c.n, 0), n: i => mine.find(c => c.choice === i + 1)?.n || 0 };
+  });
+  const name = g => split ? (g === 1 ? "First wording" : "Second wording") : g === 1 ? "First vote" : "Second vote";
+  const pct = (g, i) => g.total ? Math.round(100 * g.n(i) / g.total) : 0;
+  return el("div", { className: "results" },
+    split ? el("div", { className: "words" }, el("p", {}, el("i", { className: "k k1" }), "First wording: " + p.question), el("p", {}, el("i", { className: "k k2" }), "Second wording: " + p.question_b))
+      : groups.length > 1 ? el("p", { className: "words" }, el("i", { className: "k k1" }), "First vote", el("i", { className: "k k2" }), "Second vote") : null,
+    ...p.options.map((o, i) => el("div", { className: "row" }, el("p", { textContent: o }), el("div", {}, ...groups.map(g => {
+      const bar = el("span", { className: "b b" + g.g }); bar.style.width = pct(g, i) * 0.85 + "%";
+      return el("div", { className: "line2" }, bar, el("b", { textContent: pct(g, i) + "%", ariaLabel: `${name(g.g)}: ${pct(g, i)}%` }));
+    })))),
+    el("p", { className: "mut", textContent: groups.map(g => `${groups.length > 1 ? name(g.g) + ": " : ""}${g.total} ${g.total === 1 ? "answer" : "answers"}`).join(". ") + "." }));
+}
+
 function repeat(load, ms) {
   let timer;
   const go = async () => {
@@ -102,7 +126,8 @@ function studentPage(box, api, ms = 8000) {
   const past = el("div", { hidden: true }, el("label", { htmlFor: "q-lecture", textContent: "Lecture" }), menu);
   const list = el("div");
   box.classList.add("app", "student");
-  box.append(title, sub, net, form, past, list);
+  const pollBox = el("section", { className: "poll", hidden: true });
+  box.append(title, sub, net, pollBox, form, past, list);
   const say = (t, bad) => { msg.textContent = t; msg.className = "msg grow" + (bad ? " err" : ""); };
 
   async function load() {
@@ -114,6 +139,15 @@ function studentPage(box, api, ms = 8000) {
     const now = JSON.stringify(b);
     if (now === last) return;
     last = now;
+    const p = b.poll;
+    pollBox.hidden = !p;
+    if (p?.state === "closed") pollBox.replaceChildren(el("h2", { textContent: "Poll results" }), p.question_b ? "" : el("p", { className: "ask", textContent: p.question }), pollResults(p));
+    else if (p) pollBox.replaceChildren(el("h2", { textContent: p.round === 2 ? "Poll: vote again" : "Poll" }), el("p", { className: "ask", textContent: p.question }),
+      ...p.options.map((o, i) => el("button", { type: "button", className: "opt", ariaPressed: String(p.choice === i + 1), textContent: `${"ABCDEF"[i]}. ${o}`, onclick: async e => {
+        for (const x of pollBox.querySelectorAll("button")) x.disabled = true;
+        try { await api.pollVote(me, p.id, p.round, i + 1); } catch (x) { net.textContent = x.offline ? "That didn't send. Check your Wi-Fi and tap it again." : x.message; }
+        last = ""; await load();
+      } })), el("p", { className: "mut small", textContent: (p.choice ? "We have your answer. You can change it until the poll closes. " : "") + "Your name is not attached to your answer." }));
     sub.textContent = b.title;
     form.hidden = b.current === false;
     title.textContent = form.hidden ? "Past questions" : "Ask a question";
@@ -158,16 +192,23 @@ function studentPage(box, api, ms = 8000) {
   return repeat(load, ms);
 }
 
+// ---------- Sign in ----------
+function loginForm(heading) {
+  const email = el("input", { id: "ta-email", type: "email", autocomplete: "username", required: true });
+  const pass = el("input", { id: "ta-pass", type: "password", autocomplete: "current-password", required: true });
+  const login = el("form", { className: "login" }, el("h1", { textContent: heading }),
+    el("label", { htmlFor: "ta-email", textContent: "Email" }), email, el("label", { htmlFor: "ta-pass", textContent: "Password" }), pass,
+    el("div", { className: "bar" }, el("button", { className: "go", textContent: "Sign in" })));
+  const bind = (api, act) => { login.onsubmit = e => { e.preventDefault(); act(async () => { await api.signIn(email.value.trim(), pass.value); pass.value = ""; }); }; };
+  return { login, bind };
+}
+
 // ---------- TA page ----------
 function staffPage(box, api, ms = 3000) {
   let last = "", board = null, pick = null, answering = null;
   box.classList.add("app", "staff");
   const err = el("p", { className: "err", role: "status" });
-  const email = el("input", { id: "ta-email", type: "email", autocomplete: "username", required: true });
-  const pass = el("input", { id: "ta-pass", type: "password", autocomplete: "current-password", required: true });
-  const login = el("form", { className: "login" }, el("h1", { textContent: "Questions: TA page" }),
-    el("label", { htmlFor: "ta-email", textContent: "Email" }), email, el("label", { htmlFor: "ta-pass", textContent: "Password" }), pass,
-    el("div", { className: "bar" }, el("button", { className: "go", textContent: "Sign in" })));
+  const { login, bind } = loginForm("Questions: TA page");
   const title = el("h1"), state = el("p", { className: "mut" });
   const toggle = el("button", { type: "button" }), fresh = el("button", { type: "button", textContent: "Start a new lecture" });
   const save = el("button", { type: "button", textContent: "Copy all questions" }), out = el("button", { type: "button", textContent: "Sign out" });
@@ -183,7 +224,7 @@ function staffPage(box, api, ms = 3000) {
   const reply = el("form", { className: "reply", hidden: true }, el("label", { htmlFor: "ta-answer", textContent: "Your answer to this question" }), about, text,
     who, el("div", { className: "bar" }, toOne, toAll, el("button", { type: "button", textContent: "Cancel", onclick: () => { reply.hidden = true; } })));
   const lists = el("div");
-  const main = el("div", { hidden: true }, el("div", { className: "top" }, el("div", {}, title, state), el("div", { className: "bar" }, toggle, fresh, save, out)), start, past, reply, lists);
+  const main = el("div", { hidden: true }, el("div", { className: "top" }, el("div", {}, title, state), el("div", { className: "bar" }, toggle, fresh, save, api.pollPage === false ? null : el("a", { href: "poll.html", target: "_blank", textContent: "Polls" }), out)), start, past, reply, lists);
   box.append(err, login, main);
 
   const act = async f => { err.textContent = ""; try { await f(); } catch (e) { err.textContent = e.message; } last = ""; await load(); };
@@ -232,7 +273,7 @@ function staffPage(box, api, ms = 3000) {
       el("details", { open: !!openNow[1] }, el("summary", { textContent: `Answered privately (${priv.length})` }), el("ul", {}, ...priv.map(q => item(q, write(q), btn("Show to class", q.id, "shown"))))),
       el("details", { open: !!openNow[2] }, el("summary", { textContent: `Hidden (${hid.length})` }), el("ul", {}, ...hid.map(q => item(q, btn("Move back", q.id, "new"))))));
   }
-  login.onsubmit = e => { e.preventDefault(); act(async () => { await api.signIn(email.value.trim(), pass.value); pass.value = ""; }); };
+  bind(api, act);
   toggle.onclick = () => act(() => api.open(!board.open));
   fresh.onclick = () => { start.hidden = !start.hidden; if (!start.hidden) name.focus(); };
   start.onsubmit = e => { e.preventDefault(); act(async () => { await api.start(name.value); pick = null; start.hidden = true; name.value = ""; }); };
@@ -245,5 +286,73 @@ function staffPage(box, api, ms = 3000) {
     catch { save.textContent = "Copying is blocked here"; }
     setTimeout(() => { save.textContent = "Copy all questions"; }, 2500);
   };
+  return repeat(load, ms);
+}
+
+// ---------- Poll page, for a phone, a laptop, or the projector ----------
+// Dan and the TAs can all have this open. Whatever one of them presses shows on every copy.
+function pollPage(box, api, qr, ms = 2000) {
+  let last = "", polls = [];
+  box.classList.add("app", "screen");
+  const err = el("p", { className: "err", role: "status" });
+  const { login, bind } = loginForm("Polls");
+  const view = el("div", { className: "view" });
+  const menu = el("select", { id: "poll-menu", ariaLabel: "Choose a poll" });
+  const start = el("button", { type: "button", className: "go" }), again = el("button", { type: "button", textContent: "Vote again" }), hold = el("button", { type: "button", textContent: "Stop, show results later" });
+  const clear = el("button", { type: "button", textContent: "Erase votes" }), more = el("button", { type: "button", textContent: "New poll" }), gone = el("button", { type: "button", textContent: "Delete" });
+  const ask = el("input", { id: "poll-q", maxLength: 300 }), opts = el("textarea", { id: "poll-o" });
+  const add = el("form", { className: "reply", hidden: true }, el("label", { htmlFor: "poll-q", textContent: "Question" }), ask,
+    el("label", { htmlFor: "poll-o", textContent: "Answers, one per line (two to six)" }), opts,
+    el("div", { className: "bar" }, el("button", { className: "go", textContent: "Save poll" }), el("button", { type: "button", textContent: "Cancel", onclick: () => { add.hidden = true; } })));
+  const main = el("div", { hidden: true }, view, el("div", { className: "bar tools" }, menu, start, hold, again, clear, more, gone), add);
+  box.append(err, login, main);
+  const act = async f => { err.textContent = ""; try { await f(); } catch (e) { err.textContent = e.message; } last = ""; await load(); };
+  const cur = () => polls.find(p => p.current);
+  const code = () => el("div", { className: "code" }, qr(), el("p", { textContent: "dhrice.org/ask" }));
+
+  async function load() {
+    const inside = api.signedIn();
+    login.hidden = inside; main.hidden = !inside;
+    if (!inside) return;
+    try { polls = await api.polls(); if (err.dataset.net) { err.textContent = ""; delete err.dataset.net; } }
+    catch (e) {
+      err.textContent = e.message; err.dataset.net = "1";
+      if (e.status === 401 || e.status === 403) { api.signOut(); login.hidden = false; main.hidden = true; last = ""; }
+      return;
+    }
+    const now = JSON.stringify(polls);
+    if (now === last) return;
+    last = now;
+    const p = cur();
+    const list = JSON.stringify(polls.map(x => [x.id, x.label, x.question]));
+    if (menu.dataset.was !== list) {
+      menu.dataset.was = list;
+      const labels = [...new Set(polls.map(x => x.label))];
+      menu.replaceChildren(el("option", { value: "", textContent: "Choose a poll" }), ...labels.map(l => el("optgroup", { label: l }, ...polls.filter(x => x.label === l).map(x => el("option", { value: x.id, textContent: x.question })))));
+    }
+    menu.value = p ? p.id : "";
+    const votes = p ? p.counts.filter(c => c.round === p.round).reduce((a, c) => a + c.n, 0) : 0;
+    start.textContent = !p || p.state === "ready" ? "Start the poll" : p.state === "open" ? "Stop and show results" : p.shown ? "Open it again" : "Show results";
+    hold.hidden = !(p && p.state === "open");
+    start.disabled = !p; again.hidden = !(p && p.state !== "ready" && p.round === 1 && !p.question_b && votes); clear.hidden = !(p && p.counts.length); gone.hidden = !(p && p.mine);
+    if (!p) view.replaceChildren(el("div", { className: "two" }, el("h1", { textContent: "Scan this code or go to dhrice.org/ask" }), code()));
+    else if (p.state === "closed" && p.shown) view.replaceChildren(p.question_b ? "" : el("h1", { textContent: p.question }), pollResults(p));
+    // Before the results, a poll with two wordings doesn't give the wording away.
+    else view.replaceChildren(el("div", { className: "two" }, el("div", {}, el("h1", { textContent: p.question_b ? "Read the question on your own phone and answer it." : p.question }),
+      el("ol", { type: "A" }, ...p.options.map(o => el("li", { textContent: o }))),
+      el("p", { className: "count", role: "status", textContent: p.state === "ready" ? "The poll hasn't started." : p.state === "closed" ? `The poll is closed. ${votes} ${votes === 1 ? "answer" : "answers"}.` : `${votes} ${votes === 1 ? "answer" : "answers"} so far` })), code()));
+  }
+  bind(api, act);
+  menu.onchange = () => { if (menu.value) act(() => api.poll(+menu.value, "show")); };
+  start.onclick = () => act(() => api.poll(cur().id, cur().state === "open" || cur().state === "closed" && !cur().shown ? "close" : "open"));
+  hold.onclick = () => act(() => api.poll(cur().id, "stop"));
+  again.onclick = () => act(() => api.poll(cur().id, "again"));
+  let sure = 0;
+  const twice = (b, what) => { const label = b.textContent; b.onclick = () => {   // press twice, so nobody erases votes by accident
+    if (Date.now() - sure > 4000) { sure = Date.now(); b.textContent = "Press again to confirm"; setTimeout(() => { b.textContent = label; }, 4000); return; }
+    sure = 0; b.textContent = label; act(() => api.poll(cur().id, what)); }; };
+  twice(clear, "clear"); twice(gone, "delete");
+  more.onclick = () => { add.hidden = !add.hidden; if (!add.hidden) ask.focus(); };
+  add.onsubmit = e => { e.preventDefault(); act(async () => { await api.addPoll(ask.value, opts.value.split("\n").map(x => x.trim()).filter(Boolean)); add.hidden = true; ask.value = opts.value = ""; }); };
   return repeat(load, ms);
 }
